@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Application Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0d0f14;
+      --surface:     #13161e;
+      --surface2:    #1a1e28;
+      --border:      rgba(255,255,255,0.07);
+      --border2:     rgba(255,255,255,0.13);
+      --text:        #e8eaf0;
+      --text2:       #8a8f9e;
+      --text3:       #555a6a;
+      --accent:      #4f8ef7;
+      --accent-dim:  #1c2e52;
+      --accent-glow: rgba(79,142,247,0.18);
+      --green:       #34c87a;
+      --green-dim:   #0e2e1e;
+      --amber:       #f5a623;
+      --amber-dim:   #2e1f06;
+      --red:         #f75454;
+      --radius-sm:   8px;
+      --radius-md:   12px;
+      --radius-lg:   18px;
+      --radius-xl:   24px;
+      --font:        'DM Sans', sans-serif;
+      --mono:        'DM Mono', monospace;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* ── Background grid ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,247,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,247,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+    /* ── Header ── */
+    .header { margin-bottom: 2rem; display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .header-left h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+    .header-left p  { font-size: 0.83rem; color: var(--text2); margin-top: 3px; }
+    .date-chip {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--text2);
+      background: var(--surface2);
+      border: 0.5px solid var(--border2);
+      border-radius: 30px;
+      padding: 5px 14px;
+      white-space: nowrap;
+    }
+
+    /* ── Stat grid ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+    .stat-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.1rem;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover { border-color: var(--border2); }
+    .stat-card.highlight { border-color: var(--accent-dim); background: linear-gradient(135deg, var(--surface) 60%, var(--accent-dim)); }
+    .stat-label { font-size: 0.7rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .stat-value { font-family: var(--mono); font-size: 2rem; font-weight: 500; color: var(--text); line-height: 1; }
+    .stat-card.highlight .stat-value { color: var(--accent); }
+    .stat-sub { font-size: 0.72rem; color: var(--text3); margin-top: 5px; }
+
+    /* ── Log button card ── */
+    .log-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .log-info h2 { font-size: 1rem; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+    .log-info p  { font-size: 0.8rem; color: var(--text2); }
+    .plus-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      font-size: 2rem;
+      font-weight: 300;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.12s, box-shadow 0.2s, background 0.2s;
+      box-shadow: 0 0 0 0 var(--accent-glow);
+      line-height: 1;
+    }
+    .plus-btn:hover { background: #5f9bff; box-shadow: 0 0 0 8px var(--accent-glow); }
+    .plus-btn:active { transform: scale(0.91); }
+    .plus-btn.pop { animation: pop 0.28s ease; }
+    @keyframes pop { 0%{transform:scale(1)} 45%{transform:scale(1.25)} 100%{transform:scale(1)} }
+    .btn-group { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .minus-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: transparent;
+      border: 1.5px solid var(--border2);
+      color: var(--text2);
+      font-size: 1.5rem;
+      font-weight: 300;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.1s;
+      line-height: 1;
+    }
+    .minus-btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); background: rgba(247,84,84,0.08); }
+    .minus-btn:active:not(:disabled) { transform: scale(0.91); }
+    .minus-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+    .minus-btn.shake { animation: shake 0.3s ease; }
+    @keyframes shake { 0%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} 100%{transform:translateX(0)} }
+
+    /* ── Chart card ── */
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; flex-wrap: wrap; gap: 8px; }
+    .card-title { font-size: 0.85rem; font-weight: 500; color: var(--text); }
+
+    .tab-row { display: flex; gap: 4px; }
+    .tab-btn {
+      font-size: 0.72rem;
+      font-family: var(--font);
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 0.5px solid var(--border2);
+      background: transparent;
+      color: var(--text2);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn:hover { background: var(--surface2); }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .chart-wrap { position: relative; width: 100%; height: 210px; }
+
+    /* ── Streak badge ── */
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--amber-dim);
+      color: var(--amber);
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 0.5px solid rgba(245,166,35,0.2);
+    }
+    .streak-badge svg { width: 12px; height: 12px; fill: var(--amber); }
+
+    /* ── History list ── */
+    .history-list { max-height: 220px; overflow-y: auto; }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-track { background: transparent; }
+    .history-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 0.5px solid var(--border);
+      font-size: 0.82rem;
+      transition: opacity 0.15s;
+    }
+    .history-row:last-child { border-bottom: none; }
+    .hist-date { color: var(--text2); font-family: var(--mono); font-size: 0.75rem; }
+    .hist-count { display: flex; align-items: center; gap: 8px; }
+    .hist-num { font-family: var(--mono); font-weight: 500; color: var(--accent); min-width: 24px; text-align: right; }
+    .hist-bar-wrap { width: 80px; height: 4px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+    .hist-bar { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.4s ease; }
+    .hist-label { font-size: 0.7rem; color: var(--text3); }
+
+    /* ── Empty state ── */
+    .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--text3); font-size: 0.85rem; line-height: 1.8; }
+    .empty-state .big { font-size: 2rem; margin-bottom: 8px; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--surface2);
+      border: 0.5px solid var(--accent);
+      color: var(--text);
+      padding: 11px 20px;
+      border-radius: var(--radius-md);
+      font-size: 0.82rem;
+      font-family: var(--mono);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+      max-width: 260px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 0.5px solid var(--border); margin: 0; }
+
+    /* ── Responsive ── */
+    @media (max-width: 520px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .stat-value { font-size: 1.6rem; }
+      .log-card { flex-direction: column; align-items: flex-start; gap: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="page">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <h1>Job Applications</h1>
+      <p>Track every application. Build momentum.</p>
+    </div>
+    <div class="date-chip" id="date-chip">—</div>
+  </header>
+
+  <!-- Stat Cards -->
+  <div class="stats-grid">
+    <div class="stat-card highlight">
+      <div class="stat-label">Today</div>
+      <div class="stat-value" id="today-count">0</div>
+      <div class="stat-sub">applications</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">This Week</div>
+      <div class="stat-value" id="week-count">0</div>
+      <div class="stat-sub">last 7 days</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">All Time</div>
+      <div class="stat-value" id="total-count">0</div>
+      <div class="stat-sub">total submitted</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Streak</div>
+      <div class="stat-value" id="streak-count">0</div>
+      <div class="stat-sub">days in a row</div>
+    </div>
+  </div>
+
+  <!-- Log Button -->
+  <div class="log-card">
+    <div class="log-info">
+      <h2>Log an application</h2>
+      <p>Press <strong style="color:var(--accent)">+</strong> to log · press <strong style="color:var(--red)">−</strong> to undo an accidental tap</p>
+    </div>
+    <div class="btn-group">
+      <button class="minus-btn" id="minus-btn" aria-label="Remove one application" disabled>−</button>
+      <button class="plus-btn" id="plus-btn" aria-label="Log one application">+</button>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Daily activity</span>
+      <div class="tab-row">
+        <button class="tab-btn active" data-range="7">7d</button>
+        <button class="tab-btn" data-range="14">14d</button>
+        <button class="tab-btn" data-range="30">30d</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="appChart" role="img" aria-label="Bar chart showing daily job applications">No data yet.</canvas>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Application log</span>
+      <span class="streak-badge" id="streak-badge">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C10 6 8 8 8 11a4 4 0 008 0c0-3-2-5-4-9z"/></svg>
+        <span id="streak-text">0-day streak</span>
+      </span>
+    </div>
+    <hr class="divider" style="margin-bottom: 10px;">
+    <div class="history-list" id="history-list">
+      <div class="empty-state">
+        <div class="big">📋</div>
+        No applications logged yet.<br>
+        Tap <strong style="color:var(--accent)">+</strong> to record your first one!
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">Application logged!</div>
+
+<script>
+  const STORE_KEY = 'jat_v2';
+  let appData = {};
+  let chart = null;
+  let activeRange = 7;
+
+  // ── Helpers ──────────────────────────────────────────────────────────
+  function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-'
+      + String(d.getMonth()+1).padStart(2,'0') + '-'
+      + String(d.getDate()).padStart(2,'0');
+  }
+
+  function keyToDate(k) {
+    const [y,m,d] = k.split('-').map(Number);
+    return new Date(y, m-1, d);
+  }
+
+  function formatKey(k) {
+    return keyToDate(k).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' });
+  }
+
+  function shortLabel(k) {
+    return keyToDate(k).toLocaleDateString('en-IN', { day:'numeric', month:'short' });
+  }
+
+  function offsetKey(daysAgo) {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    return d.getFullYear() + '-'
+      + String(d.getMonth()+1).padStart(2,'0') + '-'
+      + String(d.getDate()).padStart(2,'0');
+  }
+
+  // ── Persistence ───────────────────────────────────────────────────────
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (raw) appData = JSON.parse(raw);
+    } catch(e) { appData = {}; }
+  }
+
+  function saveData() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(appData)); } catch(e) {}
+  }
+
+  // ── Computed stats ────────────────────────────────────────────────────
+  function getTotal() {
+    return Object.values(appData).reduce((a,b) => a+b, 0);
+  }
+
+  function getWeek() {
+    let n = 0;
+    for (let i = 0; i < 7; i++) n += (appData[offsetKey(i)] || 0);
+    return n;
+  }
+
+  function getStreak() {
+    const today = todayKey();
+    const yest  = offsetKey(1);
+    if (!appData[today] && !appData[yest]) return 0;
+    let streak = 0;
+    let i = appData[today] ? 0 : 1;
+    while (true) {
+      const k = offsetKey(i);
+      if (appData[k] > 0) { streak++; i++; }
+      else break;
+      if (i > 365) break;
+    }
+    return streak;
+  }
+
+  function getMax() {
+    return Math.max(1, ...Object.values(appData));
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────
+  function renderStats() {
+    const today = todayKey();
+    document.getElementById('today-count').textContent  = appData[today] || 0;
+    document.getElementById('week-count').textContent   = getWeek();
+    document.getElementById('total-count').textContent  = getTotal();
+    document.getElementById('streak-count').textContent = getStreak();
+    document.getElementById('streak-text').textContent  = getStreak() + '-day streak';
+
+    const now = new Date();
+    document.getElementById('date-chip').textContent = now.toLocaleDateString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'long', year: 'numeric'
+    });
+  }
+
+  function renderChart() {
+    const labels = [], values = [], colors = [];
+    const today = todayKey();
+    for (let i = activeRange - 1; i >= 0; i--) {
+      const k = offsetKey(i);
+      labels.push(shortLabel(k));
+      values.push(appData[k] || 0);
+      colors.push(k === today ? '#4f8ef7' : '#1c2e52');
+    }
+
+    if (chart) {
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = values;
+      chart.data.datasets[0].backgroundColor = colors;
+      chart.data.datasets[0].hoverBackgroundColor = colors.map(c => c === '#4f8ef7' ? '#6ba4ff' : '#2a4070');
+      chart.update('active');
+      return;
+    }
+
+    chart = new Chart(document.getElementById('appChart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          data: values,
+          backgroundColor: colors,
+          hoverBackgroundColor: colors.map(c => c === '#4f8ef7' ? '#6ba4ff' : '#2a4070'),
+          borderRadius: 6,
+          borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#13161e',
+            borderColor: 'rgba(255,255,255,0.1)',
+            borderWidth: 1,
+            titleColor: '#8a8f9e',
+            bodyColor: '#e8eaf0',
+            titleFont: { family: "'DM Mono', monospace", size: 11 },
+            bodyFont: { family: "'DM Mono', monospace", size: 13 },
+            callbacks: {
+              label: ctx => '  ' + ctx.parsed.y + ' application' + (ctx.parsed.y !== 1 ? 's' : '')
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: '#555a6a',
+              font: { family: "'DM Mono', monospace", size: 10 },
+              autoSkip: activeRange > 14,
+              maxRotation: activeRange > 14 ? 45 : 0
+            },
+            grid: { display: false },
+            border: { color: 'rgba(255,255,255,0.06)' }
+          },
+          y: {
+            ticks: {
+              color: '#555a6a',
+              font: { family: "'DM Mono', monospace", size: 10 },
+              precision: 0,
+              stepSize: 1
+            },
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            border: { color: 'transparent' },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('history-list');
+    const keys = Object.keys(appData)
+      .filter(k => appData[k] > 0)
+      .sort().reverse();
+
+    if (!keys.length) {
+      list.innerHTML = `<div class="empty-state">
+        <div class="big">📋</div>
+        No applications logged yet.<br>
+        Tap <strong style="color:var(--accent)">+</strong> to record your first one!
+      </div>`;
+      return;
+    }
+
+    const maxVal = getMax();
+    list.innerHTML = keys.slice(0, 60).map(k => {
+      const c = appData[k];
+      const pct = Math.round((c / maxVal) * 100);
+      const isToday = k === todayKey();
+      return `<div class="history-row">
+        <span class="hist-date">${isToday ? '⬤ Today' : formatKey(k)}</span>
+        <span class="hist-count">
+          <div class="hist-bar-wrap"><div class="hist-bar" style="width:${pct}%"></div></div>
+          <span class="hist-num">${c}</span>
+          <span class="hist-label">${c === 1 ? 'application' : 'applications'}</span>
+        </span>
+      </div>`;
+    }).join('');
+  }
+
+  function render() {
+    renderStats();
+    renderChart();
+    renderHistory();
+  }
+
+  // ── Sync minus button disabled state ─────────────────────────────────
+  function syncMinusBtn() {
+    const k = todayKey();
+    document.getElementById('minus-btn').disabled = !(appData[k] > 0);
+  }
+
+  // ── Event handlers ────────────────────────────────────────────────────
+  document.getElementById('plus-btn').addEventListener('click', () => {
+    const k = todayKey();
+    appData[k] = (appData[k] || 0) + 1;
+    saveData();
+    render();
+    syncMinusBtn();
+
+    const btn = document.getElementById('plus-btn');
+    btn.classList.remove('pop');
+    void btn.offsetWidth;
+    btn.classList.add('pop');
+
+    const toast = document.getElementById('toast');
+    const count = appData[k];
+    toast.textContent = `✓  #${count} logged today${count >= 10 ? ' 🚀' : count >= 5 ? ' 🔥' : ''}`;
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+  });
+
+  document.getElementById('minus-btn').addEventListener('click', () => {
+    const k = todayKey();
+    if (!(appData[k] > 0)) return;
+    appData[k] = appData[k] - 1;
+    if (appData[k] === 0) delete appData[k];
+    saveData();
+    render();
+    syncMinusBtn();
+
+    const btn = document.getElementById('minus-btn');
+    btn.classList.remove('shake');
+    void btn.offsetWidth;
+    btn.classList.add('shake');
+
+    const toast = document.getElementById('toast');
+    const count = appData[k] || 0;
+    toast.textContent = count === 0 ? '↩ All removed for today' : `↩ Corrected — ${count} today`;
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeRange = parseInt(btn.dataset.range);
+      if (chart) { chart.destroy(); chart = null; }
+      renderChart();
+    });
+  });
+
+  // ── Init ──────────────────────────────────────────────────────────────
+  loadData();
+  render();
+  syncMinusBtn();
+</script>
+</body>
+</html>
